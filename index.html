@@ -1,0 +1,1317 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SIM-KUPON BBM | Sistem Manajemen & Pelaporan Kupon BBM Instansi</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* Pengaturan Khusus Tampilan Cetak / Print */
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #print-area, #print-area * {
+                visibility: visible;
+            }
+            #print-area {
+                position: absolute;
+                left: 0;
+                top: 0;
+                width: 100%;
+                background: white;
+                padding: 0;
+                margin: 0;
+                box-shadow: none !important;
+                border: none !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+            }
+            th, td {
+                border: 1px solid #334155 !important;
+                padding: 6px 8px !important;
+                font-size: 11px !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Notifikasi Toast (Pengganti alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Modal Konfirmasi Kustom (Pengganti confirm) -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-xl max-w-md w-full p-6 transform transition-all">
+            <div class="flex items-center gap-3 text-amber-600 mb-3">
+                <div class="p-2 bg-amber-100 rounded-xl">
+                    <i data-lucide="alert-triangle" class="w-6 h-6"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-slate-900">Konfirmasi Tindakan</h3>
+            </div>
+            <p id="confirm-message" class="text-slate-600 text-sm mb-6 leading-relaxed">Apakah Anda yakin ingin melanjutkan tindakan ini?</p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel-btn" class="px-4 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Batal</button>
+                <button id="confirm-ok-btn" class="px-4 py-2.5 text-sm font-medium text-white bg-red-600 hover:bg-red-700 rounded-xl transition shadow-sm">Ya, Lanjutkan</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header / Navbar -->
+    <header class="bg-slate-900 text-white shadow-md sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between py-4 gap-4">
+                <div class="flex items-center gap-3">
+                    <div class="bg-blue-600 p-2.5 rounded-xl shadow-inner">
+                        <i data-lucide="fuel" class="w-6 h-6 text-white"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg sm:text-xl font-bold tracking-tight">SIM-KUPON BBM</h1>
+                        <p class="text-xs text-slate-400">Sistem Pendataan & Pelaporan Distribusi BBM Instansi</p>
+                    </div>
+                </div>
+
+                <!-- Tombol Utilitas Data -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="loadDummyData()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 rounded-xl transition">
+                        <i data-lucide="database" class="w-3.5 h-3.5"></i>
+                        Isi Data Contoh
+                    </button>
+                    <button onclick="confirmResetData()" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium bg-slate-800 hover:bg-red-950/60 text-rose-400 border border-slate-700 rounded-xl transition">
+                        <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        Reset Data
+                    </button>
+                </div>
+            </div>
+
+            <!-- Navigasi Tab -->
+            <nav class="flex overflow-x-auto border-t border-slate-800 -mx-4 px-4 sm:mx-0 sm:px-0 gap-1 pb-2 pt-2 scrollbar-none">
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="nav-btn flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl whitespace-nowrap transition bg-blue-600 text-white">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    Dashboard
+                </button>
+                <button onclick="switchTab('stok')" id="tab-stok" class="nav-btn flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl whitespace-nowrap transition text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="plus-circle" class="w-4 h-4"></i>
+                    Input Stok Awal
+                </button>
+                <button onclick="switchTab('distribusi')" id="tab-distribusi" class="nav-btn flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl whitespace-nowrap transition text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="send" class="w-4 h-4"></i>
+                    Distribusi ke Pejabat
+                </button>
+                <button onclick="switchTab('daftar')" id="tab-daftar" class="nav-btn flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl whitespace-nowrap transition text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="list-checks" class="w-4 h-4"></i>
+                    Daftar & Pelacakan
+                </button>
+                <button onclick="switchTab('laporan')" id="tab-laporan" class="nav-btn flex items-center gap-2 px-4 py-2.5 text-sm font-medium rounded-xl whitespace-nowrap transition text-slate-300 hover:bg-slate-800 hover:text-white">
+                    <i data-lucide="file-spreadsheet" class="w-4 h-4"></i>
+                    Laporan Resmi
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- Konten Utama -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+
+        <!-- ==================== TAB 1: DASHBOARD ==================== -->
+        <section id="view-dashboard" class="tab-view space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">Ringkasan Manajemen Kupon BBM</h2>
+                    <p class="text-sm text-slate-500">Pantau ketersediaan stok, distribusi ke pejabat, dan realisasi pemakaian kupon.</p>
+                </div>
+                <span class="text-xs font-medium px-3 py-1.5 bg-blue-50 text-blue-700 rounded-xl border border-blue-100 self-start">
+                    Tahun Anggaran 2026
+                </span>
+            </div>
+
+            <!-- Kartu Statistik Utama -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <!-- Total Kupon -->
+                <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Kupon Terdaftar</span>
+                        <div class="p-2 bg-slate-100 text-slate-700 rounded-xl">
+                            <i data-lucide="ticket" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div id="stat-total-kupon" class="text-3xl font-bold text-slate-900">0</div>
+                        <p id="stat-total-nilai" class="text-xs text-slate-500 mt-1">Total Nilai: Rp 0 (0 Liter)</p>
+                    </div>
+                </div>
+
+                <!-- Stok Tersedia -->
+                <div class="bg-white p-5 rounded-2xl border border-emerald-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-emerald-700">Stok Tersedia (Di Staf)</span>
+                        <div class="p-2 bg-emerald-100 text-emerald-700 rounded-xl">
+                            <i data-lucide="package-check" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div id="stat-tersedia-kupon" class="text-3xl font-bold text-emerald-600">0</div>
+                        <p id="stat-tersedia-nilai" class="text-xs text-slate-500 mt-1">Nilai: Rp 0 (0 Liter)</p>
+                    </div>
+                </div>
+
+                <!-- Terdistribusi (Belum Dipakai) -->
+                <div class="bg-white p-5 rounded-2xl border border-amber-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-amber-700">Dibagikan (Di Pejabat)</span>
+                        <div class="p-2 bg-amber-100 text-amber-700 rounded-xl">
+                            <i data-lucide="user-check" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div id="stat-dibagikan-kupon" class="text-3xl font-bold text-amber-600">0</div>
+                        <p id="stat-dibagikan-nilai" class="text-xs text-slate-500 mt-1">Nilai: Rp 0 (0 Liter)</p>
+                    </div>
+                </div>
+
+                <!-- Terpakai / Selesai -->
+                <div class="bg-white p-5 rounded-2xl border border-blue-200 shadow-sm flex flex-col justify-between">
+                    <div class="flex items-center justify-between">
+                        <span class="text-xs font-semibold uppercase tracking-wider text-blue-700">Digunakan / Selesai</span>
+                        <div class="p-2 bg-blue-100 text-blue-700 rounded-xl">
+                            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+                        </div>
+                    </div>
+                    <div class="mt-4">
+                        <div id="stat-digunakan-kupon" class="text-3xl font-bold text-blue-600">0</div>
+                        <p id="stat-digunakan-nilai" class="text-xs text-slate-500 mt-1">Nilai: Rp 0 (0 Liter)</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Rincian Per Jenis BBM & Aktivitas Terakhir -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Tabel Stok per Jenis BBM -->
+                <div class="lg:col-span-1 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <h3 class="font-bold text-slate-800 mb-4 flex items-center gap-2">
+                        <i data-lucide="droplet" class="w-4 h-4 text-blue-600"></i>
+                        Rincian Berdasarkan Jenis BBM
+                    </h3>
+                    <div id="dashboard-bbm-breakdown" class="space-y-3">
+                        <!-- Diisi via JS -->
+                    </div>
+                </div>
+
+                <!-- Distribusi Terbaru -->
+                <div class="lg:col-span-2 bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
+                    <div class="flex items-center justify-between mb-4">
+                        <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                            <i data-lucide="history" class="w-4 h-4 text-blue-600"></i>
+                            Riwayat Distribusi Terakhir
+                        </h3>
+                        <button onclick="switchTab('daftar')" class="text-xs font-medium text-blue-600 hover:underline">Lihat Semua &rarr;</button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase">
+                                    <th class="py-2.5 px-3">No. Seri</th>
+                                    <th class="py-2.5 px-3">Pejabat Penerima</th>
+                                    <th class="py-2.5 px-3">Jenis BBM</th>
+                                    <th class="py-2.5 px-3">Tanggal</th>
+                                    <th class="py-2.5 px-3">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody id="dashboard-recent-table" class="divide-y divide-slate-100 text-sm">
+                                <!-- Diisi via JS -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 2: INPUT STOK AWAL ==================== -->
+        <section id="view-stok" class="tab-view hidden space-y-6">
+            <div>
+                <h2 class="text-xl font-bold text-slate-900">Registrasi Stok Kupon Masuk</h2>
+                <p class="text-sm text-slate-500">Daftarkan nomor seri kupon BBM yang baru diterima dari SPBU/Penyedia sebelum dibagikan ke pejabat.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Form Registrasi -->
+                <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <form id="form-stok" onsubmit="handleTambahStok(event)" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Awalan Kode Seri (Prefix)</label>
+                                <input type="text" id="stok-prefix" value="BBM-2026-" required placeholder="Contoh: BBM-2026-"
+                                    oninput="updateStokPreview()"
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none uppercase">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Urut Awal</label>
+                                <input type="number" id="stok-awal" value="1" min="1" required
+                                    oninput="updateStokPreview()"
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nomor Urut Akhir</label>
+                                <input type="number" id="stok-akhir" value="25" min="1" required
+                                    oninput="updateStokPreview()"
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Jumlah Digit Nomor (Padding)</label>
+                                <select id="stok-digit" onchange="updateStokPreview()" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white">
+                                    <option value="3">3 Digit (001, 002, ...)</option>
+                                    <option value="4" selected>4 Digit (0001, 0002, ...)</option>
+                                    <option value="5">5 Digit (00001, 00002, ...)</option>
+                                    <option value="0">Tanpa Nol Depan (1, 2, ...)</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Jenis Bahan Bakar (BBM)</label>
+                                <select id="stok-jenis" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white">
+                                    <option value="Pertamax Turbo">Pertamax Turbo (RON 98)</option>
+                                    <option value="Pertamax" selected>Pertamax (RON 92)</option>
+                                    <option value="Pertalite">Pertalite (RON 90)</option>
+                                    <option value="Pertamina Dex">Pertamina Dex (CN 53)</option>
+                                    <option value="Dexlite">Dexlite (CN 51)</option>
+                                    <option value="Biosolar">Biosolar</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Volume per Kupon (Liter)</label>
+                                <input type="number" id="stok-liter" value="20" min="1" step="0.5" required
+                                    oninput="updateStokPreview()"
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nominal Rupiah per Kupon</label>
+                                <input type="number" id="stok-nominal" value="260000" min="1000" step="500" required
+                                    oninput="updateStokPreview()"
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Diterima</label>
+                                <input type="date" id="stok-tanggal" required
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Keterangan / Sumber Pengadaan (Opsional)</label>
+                            <input type="text" id="stok-keterangan" placeholder="Contoh: Pengadaan Tahap I SPBU 54.601.xx"
+                                class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+
+                        <div class="pt-2 flex justify-end">
+                            <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+                                <i data-lucide="save" class="w-4 h-4"></i>
+                                Simpan & Daftarkan Kupon
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Preview Batch -->
+                <div class="bg-slate-900 text-white p-6 rounded-2xl shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 text-blue-400 text-xs font-semibold uppercase tracking-wider mb-3">
+                            <i data-lucide="eye" class="w-4 h-4"></i>
+                            Pratinjau Registrasi
+                        </div>
+                        <h3 class="text-lg font-bold mb-1">Ringkasan Batch Kupon</h3>
+                        <p class="text-xs text-slate-400 mb-5">Pastikan rentang nomor seri sesuai dengan fisik kupon yang diterima.</p>
+
+                        <div class="space-y-3 text-sm bg-slate-800/80 p-4 rounded-xl border border-slate-700">
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Seri Pertama:</span>
+                                <span id="prev-seri-awal" class="font-mono font-semibold text-emerald-400">BBM-2026-0001</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Seri Terakhir:</span>
+                                <span id="prev-seri-akhir" class="font-mono font-semibold text-emerald-400">BBM-2026-0025</span>
+                            </div>
+                            <div class="border-t border-slate-700 my-2"></div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Jumlah Lembar:</span>
+                                <span id="prev-jumlah" class="font-bold">25 Lembar</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Total Volume:</span>
+                                <span id="prev-liter" class="font-bold">500 Liter</span>
+                            </div>
+                            <div class="flex justify-between">
+                                <span class="text-slate-400">Total Nilai Anggaran:</span>
+                                <span id="prev-nominal" class="font-bold text-amber-400">Rp 6.500.000</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="mt-6 p-3.5 bg-blue-950/60 border border-blue-800/60 rounded-xl text-xs text-blue-200 leading-relaxed">
+                        <strong>Catatan Audit:</strong> Sistem otomatis menolak nomor seri ganda agar tidak terjadi duplikasi data kupon.
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 3: DISTRIBUSI KE PEJABAT ==================== -->
+        <section id="view-distribusi" class="tab-view hidden space-y-6">
+            <div>
+                <h2 class="text-xl font-bold text-slate-900">Form Penyerahan Kupon ke Pejabat</h2>
+                <p class="text-sm text-slate-500">Catat penerima kupon sebelum diserahkan agar setiap nomor seri memiliki penanggung jawab yang jelas.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
+                    <form id="form-distribusi" onsubmit="handleDistribusi(event)" class="space-y-4">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Nama Lengkap Pejabat / Penerima</label>
+                                <input type="text" id="dist-nama" required placeholder="Contoh: Drs. H. Ahmad Fauzi, M.Si"
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Jabatan / Bidang</label>
+                                <input type="text" id="dist-jabatan" required placeholder="Contoh: Kepala Bagian Umum"
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">No. Polisi Kendaraan Dinas</label>
+                                <input type="text" id="dist-nopol" placeholder="Contoh: L 1234 AP"
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none uppercase">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Tanggal Pembagian</label>
+                                <input type="date" id="dist-tanggal" required
+                                    class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold text-slate-700 mb-1.5">Filter Jenis BBM</label>
+                                <select id="dist-filter-bbm" onchange="populateAvailableCoupons()" class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white">
+                                    <option value="ALL">Semua Jenis BBM</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Metode Pemilihan Kupon -->
+                        <div class="p-4 bg-slate-50 rounded-xl border border-slate-200 space-y-3">
+                            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                                <label class="text-xs font-bold text-slate-700 uppercase tracking-wider">Pilih Kupon yang Dibagikan</label>
+                                <div class="flex items-center gap-2">
+                                    <input type="number" id="dist-quick-count" min="1" value="5" class="w-20 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg bg-white">
+                                    <button type="button" onclick="selectTopAvailable()" class="px-3 py-1.5 text-xs font-medium bg-slate-800 text-white hover:bg-slate-700 rounded-lg transition">
+                                        Pilih Otomatis Teratas
+                                    </button>
+                                </div>
+                            </div>
+
+                            <div id="available-coupons-container" class="max-h-56 overflow-y-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 p-1">
+                                <!-- Checkbox kupon tersedia dirender di sini -->
+                            </div>
+
+                            <div class="flex items-center justify-between text-xs text-slate-600 pt-2 border-t border-slate-200">
+                                <span>Terpilih: <strong id="dist-selected-count" class="text-blue-600">0</strong> kupon</span>
+                                <button type="button" onclick="clearSelectedCoupons()" class="text-rose-600 hover:underline">Bersihkan Pilihan</button>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1.5">Keperluan / Peruntukan Dinas</label>
+                            <input type="text" id="dist-keperluan" placeholder="Contoh: Operasional Dinas Rutin Bulan Ini / Perjalanan Dinas Luar Kota"
+                                class="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                        </div>
+
+                        <div class="pt-2 flex justify-end">
+                            <button type="submit" class="inline-flex items-center gap-2 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl shadow-sm transition">
+                                <i data-lucide="check-circle" class="w-4 h-4"></i>
+                                Catat Pembagian Kupon
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Panduan Singkat -->
+                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4 self-start">
+                    <h3 class="font-bold text-slate-800 flex items-center gap-2">
+                        <i data-lucide="info" class="w-5 h-5 text-blue-600"></i>
+                        Alur Tertib Administrasi
+                    </h3>
+                    <ol class="text-sm text-slate-600 space-y-3 list-decimal list-inside leading-relaxed">
+                        <li>Pastikan seluruh kupon baru sudah diinput pada tab <strong>Input Stok Awal</strong>.</li>
+                        <li>Isi identitas pejabat penerima dan nomor polisi kendaraan dinas.</li>
+                        <li>Centang nomor seri kupon fisik yang diserahkan (atau gunakan tombol <em>Pilih Otomatis Teratas</em>).</li>
+                        <li>Status kupon otomatis berubah menjadi <strong>Dibagikan</strong> dan masuk ke dalam laporan pertanggungjawaban.</li>
+                    </ol>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 4: DAFTAR & PELACAKAN ==================== -->
+        <section id="view-daftar" class="tab-view hidden space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">Daftar & Pelacakan Nomor Seri Kupon</h2>
+                    <p class="text-sm text-slate-500">Cari status nomor seri kupon, ubah status pemakaian (SPJ selesai), atau tarik kembali kupon.</p>
+                </div>
+            </div>
+
+            <!-- Filter Bar -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-4 gap-3">
+                <div class="sm:col-span-2 relative">
+                    <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+                    <input type="text" id="search-kupon" oninput="renderDaftarTable()" placeholder="Cari No. Seri, Nama Pejabat, Jabatan, atau No. Polisi..."
+                        class="w-full pl-10 pr-4 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none">
+                </div>
+                <div>
+                    <select id="filter-status" onchange="renderDaftarTable()" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                        <option value="ALL">Semua Status</option>
+                        <option value="Tersedia">Tersedia (Stok Staf)</option>
+                        <option value="Dibagikan">Dibagikan (Di Pejabat)</option>
+                        <option value="Digunakan">Digunakan / SPJ Selesai</option>
+                    </select>
+                </div>
+                <div>
+                    <select id="filter-jenis" onchange="renderDaftarTable()" class="w-full px-3.5 py-2 text-sm border border-slate-300 rounded-xl focus:ring-2 focus:ring-blue-500 outline-none bg-white">
+                        <option value="ALL">Semua Jenis BBM</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Tabel Pelacakan -->
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-600 uppercase">
+                                <th class="py-3.5 px-4">No. Seri Kupon</th>
+                                <th class="py-3.5 px-4">Jenis & Nilai</th>
+                                <th class="py-3.5 px-4">Status</th>
+                                <th class="py-3.5 px-4">Pejabat Penerima & Nopol</th>
+                                <th class="py-3.5 px-4">Tgl Distribusi</th>
+                                <th class="py-3.5 px-4 text-right">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="daftar-table-body" class="divide-y divide-slate-100 text-sm">
+                            <!-- Diisi via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- ==================== TAB 5: LAPORAN RESMI ==================== -->
+        <section id="view-laporan" class="tab-view hidden space-y-6">
+            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 no-print">
+                <div>
+                    <h2 class="text-xl font-bold text-slate-900">Laporan Pertanggungjawaban Distribusi BBM</h2>
+                    <p class="text-sm text-slate-500">Cetak berita acara / laporan rekapitulasi pembagian kupon atau unduh ke format Excel (CSV).</p>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <button onclick="exportToCSV()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-medium rounded-xl shadow-sm transition">
+                        <i data-lucide="download" class="w-4 h-4"></i>
+                        Unduh Excel (CSV)
+                    </button>
+                    <button onclick="window.print()" class="inline-flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-xl shadow-sm transition">
+                        <i data-lucide="printer" class="w-4 h-4"></i>
+                        Cetak Laporan (PDF)
+                    </button>
+                </div>
+            </div>
+
+            <!-- Filter Laporan -->
+            <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm grid grid-cols-1 sm:grid-cols-3 gap-4 no-print">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Filter Pejabat Penerima</label>
+                    <select id="lap-filter-pejabat" onchange="renderLaporan()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none">
+                        <option value="ALL">Semua Pejabat Penerima</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Filter Status Kupon</label>
+                    <select id="lap-filter-status" onchange="renderLaporan()" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl bg-white outline-none">
+                        <option value="DISTRIBUTED">Semua yang Sudah Dibagikan (Dibagikan & Digunakan)</option>
+                        <option value="ALL">Seluruh Stok (Termasuk yang Belum Dibagikan)</option>
+                        <option value="Dibagikan">Hanya Status: Dibagikan</option>
+                        <option value="Digunakan">Hanya Status: Digunakan</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Nama Instansi / Bagian (Kop Laporan)</label>
+                    <input type="text" id="lap-nama-instansi" value="SEKRETARIAT DAERAH / BAGIAN UMUM" oninput="updateKopLaporan()"
+                        class="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl outline-none">
+                </div>
+            </div>
+
+            <!-- Dokumen Siap Cetak -->
+            <div id="print-area" class="bg-white p-6 sm:p-10 rounded-2xl border border-slate-200 shadow-sm">
+                <!-- Kop Surat Resmi -->
+                <div class="text-center border-b-2 border-slate-800 pb-4 mb-6">
+                    <h3 id="kop-instansi-text" class="text-lg font-bold uppercase tracking-wide text-slate-900">SEKRETARIAT DAERAH / BAGIAN UMUM</h3>
+                    <h4 class="text-base font-bold text-slate-800 mt-1">LAPORAN REKAPITULASI DISTRIBUSI KUPON BAHAN BAKAR MINYAK (BBM)</h4>
+                    <p id="kop-tanggal-cetak" class="text-xs text-slate-500 mt-1">Dicetak pada: -</p>
+                </div>
+
+                <!-- Ringkasan Angka Laporan -->
+                <div class="grid grid-cols-3 gap-4 mb-6 text-xs sm:text-sm bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div>
+                        <span class="text-slate-500 block">Total Lembar Kupon:</span>
+                        <strong id="lap-total-lembar" class="text-base font-bold text-slate-900">0 Lembar</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block">Total Volume BBM:</span>
+                        <strong id="lap-total-liter" class="text-base font-bold text-slate-900">0 Liter</strong>
+                    </div>
+                    <div>
+                        <span class="text-slate-500 block">Total Nilai Nominal:</span>
+                        <strong id="lap-total-rupiah" class="text-base font-bold text-slate-900">Rp 0</strong>
+                    </div>
+                </div>
+
+                <!-- Tabel Utama Laporan -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="bg-slate-100 border-b-2 border-slate-400 text-slate-800 font-bold">
+                                <th class="py-2.5 px-3 border border-slate-300 text-center w-10">No</th>
+                                <th class="py-2.5 px-3 border border-slate-300">No. Seri Kupon</th>
+                                <th class="py-2.5 px-3 border border-slate-300">Tanggal</th>
+                                <th class="py-2.5 px-3 border border-slate-300">Nama & Jabatan Penerima</th>
+                                <th class="py-2.5 px-3 border border-slate-300">No. Polisi</th>
+                                <th class="py-2.5 px-3 border border-slate-300">Jenis BBM</th>
+                                <th class="py-2.5 px-3 border border-slate-300 text-right">Volume</th>
+                                <th class="py-2.5 px-3 border border-slate-300 text-right">Nominal (Rp)</th>
+                                <th class="py-2.5 px-3 border border-slate-300 text-center">Status / Paraf</th>
+                            </tr>
+                        </thead>
+                        <tbody id="laporan-table-body">
+                            <!-- Diisi via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Area Tanda Tangan -->
+                <div class="grid grid-cols-2 gap-8 mt-12 pt-4 text-xs sm:text-sm text-center">
+                    <div>
+                        <p class="text-slate-600">Mengetahui,</p>
+                        <p class="font-bold text-slate-800">Pejabat Pembuat Komitmen / Kasubbag Umum</p>
+                        <div class="h-20"></div>
+                        <p class="font-bold underline text-slate-800">( .................................................... )</p>
+                        <p class="text-slate-500 text-xs mt-0.5">NIP. ........................................</p>
+                    </div>
+                    <div>
+                        <p id="ttd-tanggal" class="text-slate-600">Surabaya, 27 November 2026</p>
+                        <p class="font-bold text-slate-800">Staf Pengelola / Administrasi BBM</p>
+                        <div class="h-20"></div>
+                        <p class="font-bold underline text-slate-800">( .................................................... )</p>
+                        <p class="text-slate-500 text-xs mt-0.5">NIP. ........................................</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="bg-white border-t border-slate-200 py-4 text-center text-xs text-slate-500 no-print">
+        SIM-KUPON BBM &bull; Sistem Pendataan & Pelaporan Distribusi Kupon BBM Instansi
+    </footer>
+
+    <script>
+        // ==================== STATE & PENYIMPANAN LOKAL ====================
+        const STORAGE_KEY = 'sim_kupon_bbm_data_v1';
+        let coupons = [];
+
+        // Format Rupiah
+        function formatRupiah(angka) {
+            return new Intl.NumberFormat('id-ID', {
+                style: 'currency',
+                currency: 'IDR',
+                minimumFractionDigits: 0
+            }).format(angka || 0);
+        }
+
+        // Format Tanggal Indonesia
+        function formatTanggal(dateStr) {
+            if (!dateStr) return '-';
+            const options = { day: '2-digit', month: 'short', year: 'numeric' };
+            return new Date(dateStr).toLocaleDateString('id-ID', options);
+        }
+
+        // Ambil tanggal hari ini format YYYY-MM-DD
+        function getTodayISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset() * 60000;
+            return new Date(now - offset).toISOString().split('T')[0];
+        }
+
+        // Muat data dari LocalStorage
+        function loadData() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                coupons = raw ? JSON.parse(raw) : [];
+            } catch (e) {
+                console.error('Gagal membaca data dari penyimpanan lokal:', e);
+                coupons = [];
+            }
+        }
+
+        // Simpan data ke LocalStorage
+        function saveData() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(coupons));
+                refreshAllViews();
+            } catch (e) {
+                showToast('Gagal menyimpan data ke browser.', 'error');
+            }
+        }
+
+        // ==================== NOTIFIKASI & MODAL KUSTOM ====================
+        function showToast(message, type = 'success') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bgClass = type === 'error' ? 'bg-rose-600' : (type === 'warning' ? 'bg-amber-600' : 'bg-slate-900');
+            toast.className = `${bgClass} text-white px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-3 pointer-events-auto transition-all duration-300 transform translate-y-2 opacity-0`;
+            toast.innerHTML = `
+                <span>${message}</span>
+                <button onclick="this.parentElement.remove()" class="text-white/70 hover:text-white">&times;</button>
+            `;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        let confirmCallback = null;
+        function showConfirm(title, message, onConfirm) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onConfirm;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirm() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        document.getElementById('confirm-cancel-btn').addEventListener('click', closeConfirm);
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirm();
+        });
+
+        // ==================== NAVIGASI TAB ====================
+        function switchTab(tabId) {
+            // Sembunyikan semua konten tab
+            document.querySelectorAll('.tab-view').forEach(el => el.classList.add('hidden'));
+            // Reset style tombol navigasi
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-blue-600', 'text-white');
+                btn.classList.add('text-slate-300', 'hover:bg-slate-800', 'hover:text-white');
+            });
+
+            // Tampilkan tab yang dipilih
+            const targetView = document.getElementById(`view-${tabId}`);
+            const targetBtn = document.getElementById(`tab-${tabId}`);
+            if (targetView) targetView.classList.remove('hidden');
+            if (targetBtn) {
+                targetBtn.classList.remove('text-slate-300', 'hover:bg-slate-800', 'hover:text-white');
+                targetBtn.classList.add('bg-blue-600', 'text-white');
+            }
+
+            // Perbarui tampilan spesifik tab
+            if (tabId === 'distribusi') populateAvailableCoupons();
+            if (tabId === 'daftar') renderDaftarTable();
+            if (tabId === 'laporan') renderLaporan();
+            if (tabId === 'dashboard') renderDashboard();
+        }
+
+        // ==================== TAB 2: INPUT STOK AWAL ====================
+        function formatSerial(prefix, num, digits) {
+            const numStr = digits > 0 ? String(num).padStart(digits, '0') : String(num);
+            return `${prefix.toUpperCase()}${numStr}`;
+        }
+
+        function updateStokPreview() {
+            const prefix = document.getElementById('stok-prefix').value || '';
+            const awal = parseInt(document.getElementById('stok-awal').value) || 0;
+            const akhir = parseInt(document.getElementById('stok-akhir').value) || 0;
+            const digits = parseInt(document.getElementById('stok-digit').value) || 0;
+            const liter = parseFloat(document.getElementById('stok-liter').value) || 0;
+            const nominal = parseFloat(document.getElementById('stok-nominal').value) || 0;
+
+            const jumlah = akhir >= awal && awal > 0 ? (akhir - awal + 1) : 0;
+
+            document.getElementById('prev-seri-awal').textContent = jumlah > 0 ? formatSerial(prefix, awal, digits) : '-';
+            document.getElementById('prev-seri-akhir').textContent = jumlah > 0 ? formatSerial(prefix, akhir, digits) : '-';
+            document.getElementById('prev-jumlah').textContent = `${jumlah} Lembar`;
+            document.getElementById('prev-liter').textContent = `${(jumlah * liter).toLocaleString('id-ID')} Liter`;
+            document.getElementById('prev-nominal').textContent = formatRupiah(jumlah * nominal);
+        }
+
+        function handleTambahStok(e) {
+            e.preventDefault();
+            const prefix = document.getElementById('stok-prefix').value.trim().toUpperCase();
+            const awal = parseInt(document.getElementById('stok-awal').value);
+            const akhir = parseInt(document.getElementById('stok-akhir').value);
+            const digits = parseInt(document.getElementById('stok-digit').value);
+            const jenis = document.getElementById('stok-jenis').value;
+            const liter = parseFloat(document.getElementById('stok-liter').value);
+            const nominal = parseFloat(document.getElementById('stok-nominal').value);
+            const tanggalMasuk = document.getElementById('stok-tanggal').value;
+            const keterangan = document.getElementById('stok-keterangan').value.trim();
+
+            if (akhir < awal) {
+                showToast('Nomor urut akhir tidak boleh lebih kecil dari nomor awal.', 'error');
+                return;
+            }
+            if ((akhir - awal + 1) > 1000) {
+                showToast('Maksimal registrasi 1.000 kupon dalam satu kali input.', 'warning');
+                return;
+            }
+
+            const existingSerials = new Set(coupons.map(c => c.serial));
+            const newCoupons = [];
+            let duplicateCount = 0;
+
+            for (let i = awal; i <= akhir; i++) {
+                const serial = formatSerial(prefix, i, digits);
+                if (existingSerials.has(serial)) {
+                    duplicateCount++;
+                    continue;
+                }
+                newCoupons.push({
+                    id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${i}`,
+                    serial,
+                    jenis,
+                    liter,
+                    nominal,
+                    tanggalMasuk,
+                    keterangan,
+                    status: 'Tersedia', // Tersedia | Dibagikan | Digunakan
+                    penerima: null,
+                    jabatan: null,
+                    nopol: null,
+                    tanggalDistribusi: null,
+                    keperluan: null
+                });
+            }
+
+            if (newCoupons.length === 0) {
+                showToast('Semua nomor seri pada rentang tersebut sudah terdaftar sebelumnya!', 'error');
+                return;
+            }
+
+            coupons.push(...newCoupons);
+            saveData();
+
+            let msg = `Berhasil mendaftarkan ${newCoupons.length} kupon baru.`;
+            if (duplicateCount > 0) {
+                msg += ` (${duplicateCount} nomor seri ganda dilewati).`;
+            }
+            showToast(msg, 'success');
+
+            // Naikkan nomor awal otomatis untuk input berikutnya
+            document.getElementById('stok-awal').value = akhir + 1;
+            document.getElementById('stok-akhir').value = akhir + 25;
+            updateStokPreview();
+        }
+
+        // ==================== TAB 3: DISTRIBUSI KE PEJABAT ====================
+        function populateAvailableCoupons() {
+            const container = document.getElementById('available-coupons-container');
+            const filterSelect = document.getElementById('dist-filter-bbm');
+            const currentFilter = filterSelect.value;
+
+            // Update opsi filter jenis BBM yang tersedia
+            const availableTypes = [...new Set(coupons.filter(c => c.status === 'Tersedia').map(c => c.jenis))];
+            filterSelect.innerHTML = `<option value="ALL">Semua Jenis BBM (${coupons.filter(c => c.status === 'Tersedia').length})</option>`;
+            availableTypes.forEach(type => {
+                const count = coupons.filter(c => c.status === 'Tersedia' && c.jenis === type).length;
+                const opt = document.createElement('option');
+                opt.value = type;
+                opt.textContent = `${type} (${count} tersedia)`;
+                if (type === currentFilter) opt.selected = true;
+                filterSelect.appendChild(opt);
+            });
+
+            const filtered = coupons.filter(c => {
+                if (c.status !== 'Tersedia') return false;
+                if (filterSelect.value !== 'ALL' && c.jenis !== filterSelect.value) return false;
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                container.innerHTML = `
+                    <div class="col-span-full text-center py-8 text-slate-400 text-xs">
+                        Tidak ada stok kupon tersedia. Silakan registrasi stok kupon terlebih dahulu pada tab <strong>Input Stok Awal</strong>.
+                    </div>
+                `;
+                updateSelectedCount();
+                return;
+            }
+
+            container.innerHTML = filtered.map(c => `
+                <label class="flex items-center gap-2.5 p-2.5 bg-white border border-slate-200 rounded-xl cursor-pointer hover:border-blue-400 transition select-none">
+                    <input type="checkbox" name="selected-coupon" value="${c.id}" onchange="updateSelectedCount()"
+                        class="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500">
+                    <div class="min-w-0 flex-1">
+                        <div class="font-mono text-xs font-bold text-slate-800 truncate">${c.serial}</div>
+                        <div class="text-[11px] text-slate-500 truncate">${c.jenis} &bull; ${c.liter}L</div>
+                    </div>
+                </label>
+            `).join('');
+
+            updateSelectedCount();
+        }
+
+        function selectTopAvailable() {
+            const count = parseInt(document.getElementById('dist-quick-count').value) || 0;
+            const checkboxes = document.querySelectorAll('input[name="selected-coupon"]');
+            checkboxes.forEach((cb, idx) => {
+                cb.checked = idx < count;
+            });
+            updateSelectedCount();
+        }
+
+        function clearSelectedCoupons() {
+            document.querySelectorAll('input[name="selected-coupon"]').forEach(cb => cb.checked = false);
+            updateSelectedCount();
+        }
+
+        function updateSelectedCount() {
+            const checked = document.querySelectorAll('input[name="selected-coupon"]:checked').length;
+            document.getElementById('dist-selected-count').textContent = checked;
+        }
+
+        function handleDistribusi(e) {
+            e.preventDefault();
+            const nama = document.getElementById('dist-nama').value.trim();
+            const jabatan = document.getElementById('dist-jabatan').value.trim();
+            const nopol = document.getElementById('dist-nopol').value.trim().toUpperCase() || '-';
+            const tanggal = document.getElementById('dist-tanggal').value;
+            const keperluan = document.getElementById('dist-keperluan').value.trim() || 'Operasional Dinas';
+
+            const selectedIds = Array.from(document.querySelectorAll('input[name="selected-coupon"]:checked')).map(cb => cb.value);
+
+            if (selectedIds.length === 0) {
+                showToast('Pilih minimal 1 nomor seri kupon untuk dibagikan.', 'warning');
+                return;
+            }
+
+            coupons = coupons.map(c => {
+                if (selectedIds.includes(c.id)) {
+                    return {
+                        ...c,
+                        status: 'Dibagikan',
+                        penerima: nama,
+                        jabatan: jabatan,
+                        nopol: nopol,
+                        tanggalDistribusi: tanggal,
+                        keperluan: keperluan
+                    };
+                }
+                return c;
+            });
+
+            saveData();
+            showToast(`${selectedIds.length} kupon berhasil dicatat atas nama ${nama}.`, 'success');
+            document.getElementById('form-distribusi').reset();
+            document.getElementById('dist-tanggal').value = getTodayISO();
+            populateAvailableCoupons();
+        }
+
+        // ==================== TAB 4: DAFTAR & PELACAKAN ====================
+        function updateStatusKupon(id, newStatus) {
+            coupons = coupons.map(c => {
+                if (c.id === id) {
+                    if (newStatus === 'Tersedia') {
+                        return {
+                            ...c,
+                            status: 'Tersedia',
+                            penerima: null,
+                            jabatan: null,
+                            nopol: null,
+                            tanggalDistribusi: null,
+                            keperluan: null
+                        };
+                    }
+                    return { ...c, status: newStatus };
+                }
+                return c;
+            });
+            saveData();
+            showToast(`Status kupon diperbarui menjadi "${newStatus}".`);
+        }
+
+        function deleteKupon(id) {
+            showConfirm('Hapus Kupon', 'Apakah Anda yakin ingin menghapus nomor seri kupon ini secara permanen?', () => {
+                coupons = coupons.filter(c => c.id !== id);
+                saveData();
+                showToast('Kupon berhasil dihapus.');
+            });
+        }
+
+        function getStatusBadge(status) {
+            if (status === 'Tersedia') {
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">Tersedia</span>`;
+            }
+            if (status === 'Dibagikan') {
+                return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-amber-100 text-amber-800">Dibagikan</span>`;
+            }
+            return `<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-100 text-blue-800">Digunakan</span>`;
+        }
+
+        function renderDaftarTable() {
+            const tbody = document.getElementById('daftar-table-body');
+            const query = document.getElementById('search-kupon').value.toLowerCase();
+            const statusFilter = document.getElementById('filter-status').value;
+            const jenisFilter = document.getElementById('filter-jenis').value;
+
+            const filtered = coupons.filter(c => {
+                if (statusFilter !== 'ALL' && c.status !== statusFilter) return false;
+                if (jenisFilter !== 'ALL' && c.jenis !== jenisFilter) return false;
+                if (query) {
+                    const matchSerial = c.serial.toLowerCase().includes(query);
+                    const matchPenerima = (c.penerima || '').toLowerCase().includes(query);
+                    const matchJabatan = (c.jabatan || '').toLowerCase().includes(query);
+                    const matchNopol = (c.nopol || '').toLowerCase().includes(query);
+                    return matchSerial || matchPenerima || matchJabatan || matchNopol;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="py-10 text-center text-slate-400 text-sm">
+                            Tidak ada data kupon yang sesuai dengan filter pencarian.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(c => `
+                <tr class="hover:bg-slate-50/80 transition">
+                    <td class="py-3 px-4 font-mono font-bold text-slate-800">${c.serial}</td>
+                    <td class="py-3 px-4">
+                        <div class="font-medium text-slate-800">${c.jenis} (${c.liter} L)</div>
+                        <div class="text-xs text-slate-500">${formatRupiah(c.nominal)}</div>
+                    </td>
+                    <td class="py-3 px-4">${getStatusBadge(c.status)}</td>
+                    <td class="py-3 px-4">
+                        ${c.penerima ? `
+                            <div class="font-semibold text-slate-800">${c.penerima}</div>
+                            <div class="text-xs text-slate-500">${c.jabatan} &bull; <span class="font-mono font-medium text-slate-700">${c.nopol}</span></div>
+                        ` : '<span class="text-xs text-slate-400 italic">Belum dibagikan</span>'}
+                    </td>
+                    <td class="py-3 px-4 text-xs text-slate-600">${formatTanggal(c.tanggalDistribusi)}</td>
+                    <td class="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                        ${c.status === 'Dibagikan' ? `
+                            <button onclick="updateStatusKupon('${c.id}', 'Digunakan')" title="Tandai Sudah Digunakan / SPJ Selesai"
+                                class="px-2.5 py-1 text-xs font-medium bg-blue-50 text-blue-700 hover:bg-blue-100 rounded-lg border border-blue-200 transition">
+                                Selesai Pakai
+                            </button>
+                            <button onclick="updateStatusKupon('${c.id}', 'Tersedia')" title="Tarik Kembali ke Stok"
+                                class="px-2.5 py-1 text-xs font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 rounded-lg border border-amber-200 transition">
+                                Tarik Stok
+                            </button>
+                        ` : ''}
+                        ${c.status === 'Digunakan' ? `
+                            <button onclick="updateStatusKupon('${c.id}', 'Dibagikan')"
+                                class="px-2.5 py-1 text-xs font-medium bg-slate-100 text-slate-600 hover:bg-slate-200 rounded-lg transition">
+                                Batal Selesai
+                            </button>
+                        ` : ''}
+                        <button onclick="deleteKupon('${c.id}')" title="Hapus Data"
+                            class="p-1.5 text-slate-400 hover:text-rose-600 rounded-lg transition">
+                            <i data-lucide="trash-2" class="w-4 h-4 inline"></i>
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+
+            lucide.createIcons();
+        }
+
+        // ==================== TAB 1: DASHBOARD ====================
+        function renderDashboard() {
+            const total = coupons.length;
+            const tersedia = coupons.filter(c => c.status === 'Tersedia');
+            const dibagikan = coupons.filter(c => c.status === 'Dibagikan');
+            const digunakan = coupons.filter(c => c.status === 'Digunakan');
+
+            const sumNominal = arr => arr.reduce((acc, c) => acc + c.nominal, 0);
+            const sumLiter = arr => arr.reduce((acc, c) => acc + c.liter, 0);
+
+            document.getElementById('stat-total-kupon').textContent = `${total} Lbr`;
+            document.getElementById('stat-total-nilai').textContent = `${formatRupiah(sumNominal(coupons))} (${sumLiter(coupons)} L)`;
+
+            document.getElementById('stat-tersedia-kupon').textContent = `${tersedia.length} Lbr`;
+            document.getElementById('stat-tersedia-nilai').textContent = `${formatRupiah(sumNominal(tersedia))} (${sumLiter(tersedia)} L)`;
+
+            document.getElementById('stat-dibagikan-kupon').textContent = `${dibagikan.length} Lbr`;
+            document.getElementById('stat-dibagikan-nilai').textContent = `${formatRupiah(sumNominal(dibagikan))} (${sumLiter(dibagikan)} L)`;
+
+            document.getElementById('stat-digunakan-kupon').textContent = `${digunakan.length} Lbr`;
+            document.getElementById('stat-digunakan-nilai').textContent = `${formatRupiah(sumNominal(digunakan))} (${sumLiter(digunakan)} L)`;
+
+            // Rincian Jenis BBM
+            const breakdownEl = document.getElementById('dashboard-bbm-breakdown');
+            const jenisList = [...new Set(coupons.map(c => c.jenis))];
+            if (jenisList.length === 0) {
+                breakdownEl.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">Belum ada data kupon terdaftar.</p>`;
+            } else {
+                breakdownEl.innerHTML = jenisList.map(jenis => {
+                    const items = coupons.filter(c => c.jenis === jenis);
+                    const availCount = items.filter(c => c.status === 'Tersedia').length;
+                    const pct = Math.round((availCount / items.length) * 100);
+                    return `
+                        <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                            <div class="flex justify-between text-xs font-semibold mb-1">
+                                <span class="text-slate-800">${jenis}</span>
+                                <span class="text-slate-600">${availCount} / ${items.length} Tersedia</span>
+                            </div>
+                            <div class="w-full bg-slate-200 h-2 rounded-full overflow-hidden">
+                                <div class="bg-blue-600 h-full rounded-full" style="width: ${pct}%"></div>
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+            }
+
+            // Riwayat Distribusi Terbaru
+            const recentBody = document.getElementById('dashboard-recent-table');
+            const distributed = coupons.filter(c => c.status !== 'Tersedia').slice(-6).reverse();
+            if (distributed.length === 0) {
+                recentBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="py-8 text-center text-xs text-slate-400">
+                            Belum ada kupon yang didistribusikan ke pejabat.
+                        </td>
+                    </tr>
+                `;
+            } else {
+                recentBody.innerHTML = distributed.map(c => `
+                    <tr>
+                        <td class="py-2.5 px-3 font-mono text-xs font-bold text-slate-800">${c.serial}</td>
+                        <td class="py-2.5 px-3">
+                            <div class="font-medium text-slate-800 text-xs">${c.penerima}</div>
+                            <div class="text-[11px] text-slate-400">${c.jabatan}</div>
+                        </td>
+                        <td class="py-2.5 px-3 text-xs text-slate-600">${c.jenis} (${c.liter}L)</td>
+                        <td class="py-2.5 px-3 text-xs text-slate-500">${formatTanggal(c.tanggalDistribusi)}</td>
+                        <td class="py-2.5 px-3">${getStatusBadge(c.status)}</td>
+                    </tr>
+                `).join('');
+            }
+        }
+
+        // ==================== TAB 5: LAPORAN & EKSPOR ====================
+        function updateKopLaporan() {
+            const instansi = document.getElementById('lap-nama-instansi').value || 'INSTANSI PEMERINTAH';
+            document.getElementById('kop-instansi-text').textContent = instansi;
+        }
+
+        function renderLaporan() {
+            const pejabatFilter = document.getElementById('lap-filter-pejabat').value;
+            const statusFilter = document.getElementById('lap-filter-status').value;
+            const tbody = document.getElementById('laporan-table-body');
+
+            const nowStr = new Date().toLocaleDateString('id-ID', {
+                day: '2-digit', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit'
+            });
+            document.getElementById('kop-tanggal-cetak').textContent = `Dicetak pada: ${nowStr} WIB`;
+            document.getElementById('ttd-tanggal').textContent = `Surabaya, ${new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' })}`;
+
+            const filtered = coupons.filter(c => {
+                if (statusFilter === 'DISTRIBUTED' && c.status === 'Tersedia') return false;
+                if (statusFilter === 'Dibagikan' && c.status !== 'Dibagikan') return false;
+                if (statusFilter === 'Digunakan' && c.status !== 'Digunakan') return false;
+                if (pejabatFilter !== 'ALL' && c.penerima !== pejabatFilter) return false;
+                return true;
+            });
+
+            const totalLiter = filtered.reduce((sum, c) => sum + c.liter, 0);
+            const totalRupiah = filtered.reduce((sum, c) => sum + c.nominal, 0);
+
+            document.getElementById('lap-total-lembar').textContent = `${filtered.length} Lembar`;
+            document.getElementById('lap-total-liter').textContent = `${totalLiter.toLocaleString('id-ID')} Liter`;
+            document.getElementById('lap-total-rupiah').textContent = formatRupiah(totalRupiah);
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="9" class="py-8 text-center border border-slate-300 text-slate-400">
+                            Tidak ada data transaksi untuk kriteria laporan ini.
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map((c, idx) => `
+                <tr>
+                    <td class="py-2 px-3 border border-slate-300 text-center">${idx + 1}</td>
+                    <td class="py-2 px-3 border border-slate-300 font-mono font-semibold">${c.serial}</td>
+                    <td class="py-2 px-3 border border-slate-300">${formatTanggal(c.tanggalDistribusi || c.tanggalMasuk)}</td>
+                    <td class="py-2 px-3 border border-slate-300">
+                        ${c.penerima ? `<strong>${c.penerima}</strong><br><span class="text-xs text-slate-600">${c.jabatan}</span>` : '<span class="italic text-slate-400">Stok Gudang/Staf</span>'}
+                    </td>
+                    <td class="py-2 px-3 border border-slate-300 font-mono">${c.nopol || '-'}</td>
+                    <td class="py-2 px-3 border border-slate-300">${c.jenis}</td>
+                    <td class="py-2 px-3 border border-slate-300 text-right">${c.liter} L</td>
+                    <td class="py-2 px-3 border border-slate-300 text-right">${formatRupiah(c.nominal)}</td>
+                    <td class="py-2 px-3 border border-slate-300 text-center font-medium">${c.status}</td>
+                </tr>
+            `).join('');
+        }
+
+        function exportToCSV() {
+            if (coupons.length === 0) {
+                showToast('Tidak ada data untuk diunduh.', 'warning');
+                return;
+            }
+
+            const headers = ['No Seri', 'Jenis BBM', 'Volume (Liter)', 'Nominal (Rp)', 'Status', 'Pejabat Penerima', 'Jabatan', 'No Polisi', 'Tanggal Distribusi', 'Keperluan'];
+            const rows = coupons.map(c => [
+                c.serial,
+                c.jenis,
+                c.liter,
+                c.nominal,
+                c.status,
+                c.penerima || '',
+                c.jabatan || '',
+                c.nopol || '',
+                c.tanggalDistribusi || '',
+                c.keperluan || ''
+            ]);
+
+            const csvContent = [headers, ...rows]
+                .map(row => row.map(val => `"${String(val).replace(/"/g, '""')}"`).join(','))
+                .join('\n');
+
+            const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.setAttribute('download', `Laporan_Kupon_BBM_${getTodayISO()}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            URL.revokeObjectURL(url);
+            showToast('File CSV/Excel berhasil diunduh.');
+        }
+
+        // ==================== SINKRONISASI DROPDOWN & DATA CONTOH ====================
+        function refreshAllViews() {
+            // Update dropdown filter jenis BBM di tab Daftar
+            const jenisSelect = document.getElementById('filter-jenis');
+            const currentJenis = jenisSelect.value;
+            const allJenis = [...new Set(coupons.map(c => c.jenis))];
+            jenisSelect.innerHTML = `<option value="ALL">Semua Jenis BBM</option>`;
+            allJenis.forEach(j => {
+                const opt = document.createElement('option');
+                opt.value = j;
+                opt.textContent = j;
+                if (j === currentJenis) opt.selected = true;
+                jenisSelect.appendChild(opt);
+            });
+
+            // Update dropdown filter pejabat di tab Laporan
+            const pejabatSelect = document.getElementById('lap-filter-pejabat');
+            const currentPejabat = pejabatSelect.value;
+            const allPejabat = [...new Set(coupons.filter(c => c.penerima).map(c => c.penerima))];
+            pejabatSelect.innerHTML = `<option value="ALL">Semua Pejabat Penerima</option>`;
+            allPejabat.forEach(p => {
+                const opt = document.createElement('option');
+                opt.value = p;
+                opt.textContent = p;
+                if (p === currentPejabat) opt.selected = true;
+                pejabatSelect.appendChild(opt);
+            });
+
+            renderDashboard();
+            populateAvailableCoupons();
+            renderDaftarTable();
+            renderLaporan();
+        }
+
+        function loadDummyData() {
+            showConfirm('Isi Data Contoh', 'Tindakan ini akan menambahkan 15 data contoh kupon BBM (tersedia, dibagikan, dan digunakan) untuk simulasi. Lanjutkan?', () => {
+                const today = getTodayISO();
+                const sample = [
+                    { id: 'd-1', serial: 'BBM-2026-0001', jenis: 'Pertamax', liter: 20, nominal: 260000, tanggalMasuk: today, keterangan: 'Batch Awal', status: 'Digunakan', penerima: 'Drs. H. Budi Santoso, M.M.', jabatan: 'Asisten Pemerintahan', nopol: 'L 1001 AP', tanggalDistribusi: today, keperluan: 'Rapat Koordinasi Provinsi' },
+                    { id: 'd-2', serial: 'BBM-2026-0002', jenis: 'Pertamax', liter: 20, nominal: 260000, tanggalMasuk: today, keterangan: 'Batch Awal', status: 'Digunakan', penerima: 'Drs. H. Budi Santoso, M.M.', jabatan: 'Asisten Pemerintahan', nopol: 'L 1001 AP', tanggalDistribusi: today, keperluan: 'Rapat Koordinasi Provinsi' },
+                    { id: 'd-3', serial: 'BBM-2026-0003', jenis: 'Pertamax', liter: 20, nominal: 260000, tanggalMasuk: today, keterangan: 'Batch Awal', status: 'Dibagikan', penerima: 'Ir. Siti Aminah, M.T.', jabatan: 'Kepala Dinas Pekerjaan Umum', nopol: 'L 1045 BP', tanggalDistribusi: today, keperluan: 'Tinjauan Lapangan Proyek' },
+                    { id: 'd-4', serial: 'BBM-2026-0004', jenis: 'Pertamax', liter: 20, nominal: 260000, tanggalMasuk: today, keterangan: 'Batch Awal', status: 'Dibagikan', penerima: 'Ir. Siti Aminah, M.T.', jabatan: 'Kepala Dinas Pekerjaan Umum', nopol: 'L 1045 BP', tanggalDistribusi: today, keperluan: 'Tinjauan Lapangan Proyek' },
+                    { id: 'd-5', serial: 'BBM-2026-0005', jenis: 'Pertamax', liter: 20, nominal: 260000, tanggalMasuk: today, keterangan: 'Batch Awal', status: 'Dibagikan', penerima: 'Ahmad Rizky, S.STP', jabatan: 'Kepala Bagian Umum', nopol: 'L 1120 CP', tanggalDistribusi: today, keperluan: 'Operasional Sekretariat' },
+                    { id: 'd-6', serial: 'BBM-2026-0006', jenis: 'Pertamax', liter: 20, nominal: 260000, tanggalMasuk: today, keterangan: 'Batch Awal', status: 'Tersedia', penerima: null, jabatan: null, nopol: null, tanggalDistribusi: null, keperluan: null },
+                    { id: 'd-7', serial: 'BBM-2026-0007', jenis: 'Pertamax', liter: 20, nominal: 260000, tanggalMasuk: today, keterangan: 'Batch Awal', status: 'Tersedia', penerima: null, jabatan: null, nopol: null, tanggalDistribusi: null, keperluan: null },
+                    { id: 'd-8', serial: 'BBM-2026-0008', jenis: 'Pertamax', liter: 20, nominal: 260000, tanggalMasuk: today, keterangan: 'Batch Awal', status: 'Tersedia', penerima: null, jabatan: null, nopol: null, tanggalDistribusi: null, keperluan: null },
+                    { id: 'd-9', serial: 'DEX-2026-0001', jenis: 'Pertamina Dex', liter: 25, nominal: 350000, tanggalMasuk: today, keterangan: 'Batch Diesel', status: 'Dibagikan', penerima: 'H. Hendra Wijaya, S.H.', jabatan: 'Kepala Badan Keuangan', nopol: 'L 1088 DP', tanggalDistribusi: today, keperluan: 'Dinas Luar Kota' },
+                    { id: 'd-10', serial: 'DEX-2026-0002', jenis: 'Pertamina Dex', liter: 25, nominal: 350000, tanggalMasuk: today, keterangan: 'Batch Diesel', status: 'Tersedia', penerima: null, jabatan: null, nopol: null, tanggalDistribusi: null, keperluan: null }
+                ];
+
+                const existing = new Set(coupons.map(c => c.serial));
+                const filteredSample = sample.filter(s => !existing.has(s.serial));
+                coupons.push(...filteredSample);
+                saveData();
+                showToast(`${filteredSample.length} data contoh berhasil ditambahkan.`);
+            });
+        }
+
+        function confirmResetData() {
+            showConfirm('Reset Seluruh Data', 'Semua data stok dan riwayat distribusi kupon BBM akan dihapus permanen. Apakah Anda yakin?', () => {
+                coupons = [];
+                saveData();
+                showToast('Seluruh data berhasil direset.', 'warning');
+            });
+        }
+
+        // ==================== INISIALISASI APLIKASI ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            const today = getTodayISO();
+            document.getElementById('stok-tanggal').value = today;
+            document.getElementById('dist-tanggal').value = today;
+
+            loadData();
+            updateStokPreview();
+            refreshAllViews();
+            lucide.createIcons();
+        });
+    </script>
+</body>
+</html>
